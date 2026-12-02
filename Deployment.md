@@ -59,6 +59,13 @@ required CI and reviews. Native PRE uses dedicated storage and Owner mapping.
 Default acceptance is read-only. Writes, migrations and real provider actions
 require their own authorization.
 
+Formal PRE and production uploads contain only compiled Worker modules,
+required runtime assets and deployment metadata. Both release modes disable
+Worker source maps. Inspect the target's Worker bundle and assets before
+uploading and exclude uncompiled repository source, source archives and
+external or inline source maps. Use the authorized project release command and
+preflight for each environment. [PRE package requirements](https://github.com/KnowSky404/FlareMail/blob/main/docs/PREVIEW.md#pre-发布产物)
+
 ```bash
 # Authorized PRE only; uses private cloudflare.preview.json
 bun run deploy:pre -- --preview-name mail-ai
@@ -84,6 +91,8 @@ Migrations remain append-only in `migrations/`; `schema.sql` is a snapshot. Loca
 
 Schema 42 requires a coordinated migration and Worker cutover when live Workers still require an earlier schema. Use a verified schema-42-compatible Worker for a code rollback. Restoring D1 to an earlier schema requires separate authorization and a review of writes since the recovery bookmark. See the [delivery attention upgrade checklist](https://github.com/KnowSky404/FlareMail/wiki/Production-Checklist#schema-42-delivery-attention-upgrade).
 
+For Telegram interactive mail, deploy a compatible Worker to every consumer of the target D1 before applying migration 0044, or arrange an authorized pause and drain during the cutover. Verify the active schema and existing notifications before updating the Webhook and enabling permissions. Keep a schema-44-compatible notification build for rollback. [Telegram upgrade](https://github.com/KnowSky404/FlareMail/wiki/Telegram#schema-44-rollout-and-rollback)
+
 Discover resource commands using anonymous queries such as `cf cli search "list database migrations"`; inspect help/schema and a dry-run before a new operation. cf's local SQL command is `cf d1 raw <database-id> --local --persist-to <isolated-state> --sql <sql>`; `cf d1 query` is not the local equivalent. Raw result column/value arrays are normalized by the maintenance scripts without discarding statement metadata.
 
 Initialize the stable Owner once with the existing `auth:bootstrap:*` project scripts, only against the intended authorized target. Login credentials, profile email and managed mail identities remain separate. Do not bootstrap or reset an existing PRE/production Owner as part of validation.
@@ -107,6 +116,8 @@ With single-Worker PRE inbound configured, verify the running production email h
 单 Worker 收信方案启用后，调整 PRE 存储须同时核对生产收信代码。生产回退使用保留地址拒收保护、且暂停 PRE 投递的版本。参见 [生产发布清单](https://github.com/KnowSky404/FlareMail/wiki/Production-Checklist)和[单 Worker SPEC](https://github.com/KnowSky404/FlareMail/blob/main/docs/specs/single-worker-pre-inbound.md)。
 
 本地与远程迁移脚本均支持 `-- --dry-run`，会透传给 cf，仅预检而不应用迁移；未知选项直接报错，避免拼错参数后意外执行写入。
+
+Telegram 交互需要迁移 0044。先核对读取该 D1 的所有 Worker 均兼容升级前后结构，或安排经授权的暂停与排空。核对认证后就绪和原通知后，再更新 Webhook 并由 Owner 按需授权。准备兼容 schema 44 的仅通知版本作为代码回退目标。[Telegram 升级](https://github.com/KnowSky404/FlareMail/wiki/Telegram#schema-44-rollout-and-rollback)
 
 The [archived Wrangler guide](https://github.com/KnowSky404/FlareMail/blob/main/docs/archive/wrangler-deployment.md) preserves the former workflow for historical reference only. Current command authority is this guide and the [official cf documentation](https://developers.cloudflare.com/cf/).
 
