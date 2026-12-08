@@ -112,11 +112,9 @@ Use global cf and the native build/target workflow in [DEPLOY.md](https://github
   exact mail domain, Cloudflare zone, exact Worker rule and enabled identity
   in production D1. A reserved PRE address is verified under its PRE Owner and
   PRE D1. Mail identity ownership is independent of the login or profile email.
-- [ ] `CLOUDFLARE_EMAIL_ROUTING_READ_TOKEN` is scoped to configured zones with
-  `Zone Read` and `Email Routing Rules Read`. When in-app address create/delete
-  is enabled, `CLOUDFLARE_EMAIL_ROUTING_TOKEN` is a separate secret with
-  `Email Routing Rules Edit` (write). No deployment token or
-  destination-address permissions are reused. The production scheduler uses a
+- [ ] `FLAREMAIL_CLOUDFLARE_API_TOKEN` has only the [permissions for enabled runtime features](https://github.com/KnowSky404/FlareMail/wiki/Deployment#cloudflare-runtime-token-permissions).
+  Email Routing grants cover the configured mail zones and declared routing mode.
+  Use separate credentials for deployment. The production scheduler uses a
   credential with read access to every PRE zone collecting unknown recipients.
   The protection build verifies it can query the live ownership table before
   upload. Wait for the active protection deployment to record

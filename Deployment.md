@@ -71,12 +71,27 @@ All entries in target `vars` are strings. Worker secrets use the separate target
 | Core production | Target `name`, `databaseId`, `databaseName` and `bucket`. Set `APP_ENV=production`, `OUTBOUND_PROVIDER=resend`, `AUTH_MODE`, and the canonical HTTPS origin in `APP_BASE_URL`. Set `APP_VERSION` for traceability. |
 | Resend | Worker secrets `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`. The default API origin is `https://api.resend.com`. Resend domain status queries require a Full access key. A Sending access key supports sending only. |
 | Cloudflare Access | With `AUTH_MODE=cloudflare-access`, set `ACCESS_ISSUER`, `ACCESS_AUDIENCE`, `ACCESS_JWKS_URL`, `ACCESS_ALLOWED_SUBJECT` and `ACCESS_OWNER_USER_ID`. Follow the [Access checklist](https://github.com/KnowSky404/FlareMail/wiki/Production-Checklist#target-configuration-and-invariants). |
-| Cloudflare Email Routing in FlareMail | For status and rule discovery, configure the zone-scoped `CLOUDFLARE_EMAIL_ROUTING_READ_TOKEN` Secret. Sync also uses `MAIL_IDENTITY_WORKER_NAME` and `MAIL_IDENTITY_ACCOUNT_ID`. Add a separate `CLOUDFLARE_EMAIL_ROUTING_TOKEN` Secret for authorized rule changes. Use separate credentials for Worker deployment. [Routing setup](https://github.com/KnowSky404/FlareMail/blob/main/docs/PREVIEW.md#独立路由环境的邮箱身份接入) |
+| Cloudflare APIs in FlareMail | Add the account ID as `CLOUDFLARE_ACCOUNT_ID` in the target's `vars`. Bind one Worker Secret named `FLAREMAIL_CLOUDFLARE_API_TOKEN` for diagnostics and Email Routing. Set `FLAREMAIL_CLOUDFLARE_ROUTING_MODE` to `read` for discovery and health checks or `manage` for route creation and deletion. The default `off` enables diagnostics only. Set `MAIL_IDENTITY_WORKER_NAME` to the receiving Worker when using domain onboarding or sync. [Minimum permissions](#cloudflare-runtime-token-permissions) |
 | Automatic messages | New installs leave `AUTO_REPLY_ENABLED` and `INBOUND_NOTIFICATION_ENABLED` off. When needed, set `OUTBOUND_FROM_EMAIL` to a verified sender, set `NOTIFICATION_EMAIL` for inbound notifications, and customize message text or prefixes as needed. Workspace mail uses the selected managed sender. |
 | Telegram | Set `TELEGRAM_ENABLED=true`, a real `TELEGRAM_BOT_USERNAME`, and the `TELEGRAM_BOT_TOKEN` Secret. `TELEGRAM_WEBHOOK_SECRET` is optional and the default timeout is 5 seconds. Keep Worker traces disabled. The username placeholder in the template can be left out of private targets with Telegram disabled. [Telegram setup](https://github.com/KnowSky404/FlareMail/wiki/Telegram) |
 | Mail AI | Set the `AI_SETTINGS_KEY` Secret before saving provider credentials in **Settings → AI settings**. Preserve the same key for existing encrypted settings. [AI setup](https://github.com/KnowSky404/FlareMail/wiki/AI) |
 | Remote MCP | Set `MCP_PUBLIC_URL` to the canonical origin plus `/mcp` and add the target's `oauthKvId` for its dedicated KV namespace. Enable MCP in **Settings → Integrations**. [MCP setup](https://github.com/KnowSky404/FlareMail/wiki/Remote-MCP) |
 | CLI, scripts and local tools | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `FLAREMAIL_CF_CONFIG`, `FLAREMAIL_STATE_DIR` and Owner bootstrap inputs belong to the operator's environment. Use the [development guide](https://github.com/KnowSky404/FlareMail/blob/main/docs/DEVELOPMENT.md#initialize-the-local-owner) for bootstrap inputs. |
+
+### Cloudflare runtime token permissions
+
+Create one account-scoped Cloudflare API token for each deployed environment that uses Cloudflare API features. Store it in the Worker secret store under `FLAREMAIL_CLOUDFLARE_API_TOKEN`; the deploy CLI uses its own `CLOUDFLARE_API_TOKEN` or OAuth session. Grant these permissions only for the features you enable.
+
+| Feature | Permission | Scope |
+| --- | --- | --- |
+| D1 daily rows and R2 Analytics | Account Analytics Read | Deployment account |
+| Automatic Workers Free/Paid detection | Billing Read | Deployment account |
+| Email Routing checks and discovery (`read`) | Zone Read and Email Routing Rules Read | Selected mail zones |
+| Email Routing management (`manage`) | Zone Read and Email Routing Rules Edit (called Email Routing Rules Write in the API) | Selected mail zones |
+
+Email Routing Rules Edit also permits reading routing rules. The D1 and R2 storage bindings cover basic diagnostics without an API token. On the normal read-only `mail` PRE, leave routing mode off and grant only the required account read permissions. Bind the PRE token on that Preview; keep it out of Previews Base.
+
+Existing deployments can continue using `CLOUDFLARE_EMAIL_ROUTING_READ_TOKEN`, `CLOUDFLARE_EMAIL_ROUTING_TOKEN`, `MAIL_IDENTITY_ACCOUNT_ID`, and the previous diagnostics Worker Secret `CLOUDFLARE_API_TOKEN` during migration. Once the new Worker Secret is present, it takes precedence. Set the routing mode and account ID in the same deployment as the new binding. Verify discovery and the relevant read/write operations before removing the old Worker Secrets. For shared inbound deployments with an active production observer for PRE catch-all domains, stage credential changes through the [shared inbound release process](https://github.com/KnowSky404/FlareMail/blob/main/docs/specs/shared-inbound-routing.md) to preserve the observer's credential continuity.
 
 For a routine upgrade, compare **private target, active Worker versions, and
 Preview Base** before dropping any key. Deployment replaces Dashboard plain-text
