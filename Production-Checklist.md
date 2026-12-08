@@ -17,7 +17,7 @@ Use global cf and the native build/target workflow in [DEPLOY.md](https://github
 ## Release identity
 
 - [ ] Verify the [risk-based workflow](https://github.com/KnowSky404/FlareMail/wiki/Development-Workflow) evidence. The PR records
-  the applicable local checks, remote review results, blocking-finding resolutions
+  the applicable local checks, independent review results, blocking-finding resolutions
   and final PRE business acceptance or the permitted alternative. PRE evidence
   includes candidate SHA, tree, build inputs, URL and deployment/version ID.
 - [ ] Shared source and build inputs match the accepted candidate, including the
@@ -270,9 +270,10 @@ Use global cf and the native build/target workflow in [DEPLOY.md](https://github
   intermediate versions were incomplete and a final `bun run deploy` followed.
 - [ ] `GET https://<PUBLIC_HOST>/api/health` returns HTTP 200 as a minimal
   public liveness check; it is not evidence of configuration or D1 readiness.
-- [ ] An authenticated Owner request to `/api/readiness` reports ready without
-  exposing configuration values or schema details, and includes provider
-  health state without credentials.
+- [ ] An authenticated Owner request to `/api/readiness?scope=system` reports
+  `ok: true` and the expected build label after checking the supported schema,
+  R2 access and Resend configuration. Use the default `/api/readiness` for
+  saved domain/provider health details.
 - [ ] Email Routing **Destination Addresses** contains an operator-controlled
   mailbox whose verification email was completed. This is Cloudflare's setup
   destination, not the incoming FlareMail recipient.
